@@ -7,6 +7,7 @@ test_seed = 0
 num_test_cases = 100
 test_folder = "./test_set"
 test_data_mode = "normal"  # also available: SACHA
+data_mode = "normal"  # also available: movingai
 use_stepinfer_method = False
 astar_type = 2  # 1: All agents are treated as obstacles, 2: Treat Finished agents as obstacles, 3: Not regarding any agent as obstacles, None: Not use astar
 

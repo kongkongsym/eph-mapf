@@ -2,11 +2,13 @@ import importlib.util
 import os
 import signal
 import sys
+import threading
+import platform
 
 from omegaconf import OmegaConf
 
 
-# Timeout handler
+# Timeout handler for Unix
 def timeout_handler(signum, frame):
     raise TimeoutError
 
@@ -15,15 +17,40 @@ def timeout_handler(signum, frame):
 def timeout(seconds, default_value=""):
     def decorator(func):
         def wrapper(*args, **kwargs):
-            signal.signal(signal.SIGALRM, timeout_handler)
-            signal.alarm(seconds)
-            try:
-                result = func(*args, **kwargs)
-            except TimeoutError:
-                return default_value
-            finally:
-                signal.alarm(0)
-            return result
+            # Windows doesn't support SIGALRM, use threading instead
+            if platform.system() == 'Windows':
+                result = [default_value]
+                exception = [None]
+
+                def target():
+                    try:
+                        result[0] = func(*args, **kwargs)
+                    except Exception as e:
+                        exception[0] = e
+
+                thread = threading.Thread(target=target)
+                thread.daemon = True
+                thread.start()
+                thread.join(timeout=seconds)
+
+                if thread.is_alive():
+                    # Timeout occurred
+                    return default_value
+                elif exception[0]:
+                    raise exception[0]
+                else:
+                    return result[0]
+            else:
+                # Unix/Linux: use signal
+                signal.signal(signal.SIGALRM, timeout_handler)
+                signal.alarm(seconds)
+                try:
+                    result = func(*args, **kwargs)
+                except TimeoutError:
+                    return default_value
+                finally:
+                    signal.alarm(0)
+                return result
 
         return wrapper
 
